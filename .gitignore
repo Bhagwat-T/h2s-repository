@@ -1,0 +1,14 @@
+.env
+.env.local
+.env*.local
+node_modules/
+dist/
+build/
+.next/
+.venv/
+venv/
+_pycache_/
+*.pyc
+.DS_Store
+.vscode/
+.idea/
