@@ -1,4 +1,10 @@
-import { ZONE_CORRIDOR_MAP } from '../data/sampleData.js';
+import { ZONE_CORRIDOR_MAP, ZONE_TRANSIT_META } from '../data/sampleData.js';
+import {
+  formatBufferHours,
+  formatEtaTimestamp,
+  formatSlaDuration,
+  formatTransitDuration,
+} from './timeFormatting.js';
 
 const PRIORITY_RANK = {
   Urgent: 3,
@@ -8,6 +14,11 @@ const PRIORITY_RANK = {
 
 const AVG_TRIP_KM = 50;
 const DISPATCH_DAYS_PER_WEEK = 5;
+const STOP_HANDLING_HOURS = 0.5; // +30 mins loading/unloading buffer per consolidated stop
+
+export function getOrderSlaHours(order) {
+  return Math.max(1, Math.round(Number(order?.slaHours ?? order?.deadlineHours ?? 24) || 1));
+}
 
 /**
  * Resolves a destination zone string to a logistics corridor label.
@@ -19,11 +30,20 @@ export function resolveCorridor(destinationZone) {
 }
 
 /**
+ * Resolves default distance (km) and highway speed (km/h) for a destination zone.
+ */
+export function getZoneTransitMeta(destinationZone) {
+  const normalized = (destinationZone || '').trim().toLowerCase();
+  return ZONE_TRANSIT_META[normalized] || { distanceKm: 120, avgSpeedKmph: 40 };
+}
+
+/**
  * Computes an urgency score combining priority tier and deadline tightness.
  */
 export function computeUrgencyScore(order) {
   const tierScore = (PRIORITY_RANK[order.priority] || 1) * 100;
-  const deadlineBonus = Math.max(0, 100 - Number(order.deadlineHours || 24) * 3);
+  const slaHours = getOrderSlaHours(order);
+  const deadlineBonus = Math.max(0, 100 - slaHours * 3);
   return tierScore + deadlineBonus;
 }
 
@@ -31,15 +51,19 @@ export function computeUrgencyScore(order) {
  * Flags orders with tight SLA windows or Urgent priority + short deadline.
  */
 export function isHighDelayRisk(order) {
-  return order.deadlineHours <= 6 || (order.priority === 'Urgent' && order.deadlineHours <= 8);
+  const slaHours = getOrderSlaHours(order);
+  return slaHours <= 6 || (order.priority === 'Urgent' && slaHours <= 8);
 }
 
 /**
  * Evaluates utilization status for UI badges and progress bars.
  */
-export function getVehicleStatusBadge(utilizationPct, hasHighRiskOrder) {
+export function getVehicleStatusBadge(utilizationPct, hasHighRiskOrder, isTransitDelayed = false) {
   if (utilizationPct > 100) {
     return { label: 'Manual Overload', tone: 'red' };
+  }
+  if (isTransitDelayed) {
+    return { label: 'Transit Delay Risk', tone: 'red' };
   }
   if (hasHighRiskOrder) {
     return { label: 'SLA Priority', tone: 'red' };
@@ -54,9 +78,62 @@ export function getVehicleStatusBadge(utilizationPct, hasHighRiskOrder) {
 }
 
 /**
+ * Calculates route distance, stop handling buffer, estimated transit duration,
+ * destination ETA timestamp, and SLA buffer status for a dispatched vehicle.
+ */
+export function computeVehicleTransitEta(assignedOrders, uniqueZones, dispatchIso) {
+  const orderMetrics = assignedOrders.map((order) => {
+    const zoneMeta = getZoneTransitMeta(order.destinationZone);
+    const distanceKm =
+      Number.isFinite(Number(order.distanceKm)) && Number(order.distanceKm) > 0
+        ? Number(order.distanceKm)
+        : zoneMeta.distanceKm;
+    const speedKmph =
+      distanceKm >= 250 ? 44 : distanceKm >= 80 ? zoneMeta.avgSpeedKmph || 40 : zoneMeta.avgSpeedKmph || 32;
+    const drivingHours =
+      Number.isFinite(Number(order.customTransitHours)) && Number(order.customTransitHours) > 0
+        ? Number(order.customTransitHours)
+        : distanceKm / speedKmph;
+
+    return { distanceKm, drivingHours };
+  });
+
+  const maxLegKm = Math.max(...orderMetrics.map((m) => m.distanceKm));
+  const maxDrivingHours = Math.max(...orderMetrics.map((m) => m.drivingHours));
+  const extraZoneCount = Math.max(0, uniqueZones.length - 1);
+  const detourKm = extraZoneCount * 18;
+  const totalDistanceKm = Math.round(maxLegKm + detourKm);
+  const stopCount = assignedOrders.length;
+  const stopBufferHours = stopCount * STOP_HANDLING_HOURS;
+  const estimatedTransitHours = Number((maxDrivingHours + detourKm / 36 + stopBufferHours).toFixed(2));
+
+  const tightestSlaHours = Math.min(...assignedOrders.map(getOrderSlaHours));
+  const slaBufferHours = Number((tightestSlaHours - estimatedTransitHours).toFixed(2));
+  const isTransitDelayed = slaBufferHours < 0;
+
+  return {
+    totalDistanceKm,
+    stopCount,
+    stopBufferHours,
+    estimatedTransitHours,
+    estimatedTransitLabel: formatTransitDuration(estimatedTransitHours),
+    etaLabel: formatEtaTimestamp(dispatchIso, estimatedTransitHours),
+    tightestSlaHours,
+    tightestSlaLabel: formatSlaDuration(tightestSlaHours),
+    slaBufferHours,
+    isTransitDelayed,
+    slaStatusLabel: isTransitDelayed
+      ? `SLA Transit Delay Risk (-${formatBufferHours(Math.abs(slaBufferHours))})`
+      : `On-Time (${formatBufferHours(slaBufferHours)} buffer)`,
+  };
+}
+
+/**
  * Suggests an actionable recommendation for an unassigned / overflow order.
  */
 function buildOverflowRecommendation(order, availableVehicles, idleVehicles) {
+  const slaLabel = formatSlaDuration(getOrderSlaHours(order));
+
   if (order.assignedVehicleId && order.assignedVehicleId !== 'auto') {
     return `Selected truck "${order.assignedVehicleId}" is no longer in the fleet. Switch assignment to Auto or pick another truck.`;
   }
@@ -80,8 +157,8 @@ function buildOverflowRecommendation(order, availableVehicles, idleVehicles) {
   if (idleVehicles.length === 0) {
     const slaNote =
       order.priority === 'Flexible'
-        ? `Flexible ${order.deadlineHours}h window allows next-wave dispatch.`
-        : `Tight ${order.deadlineHours}h SLA requires immediate backup dispatch.`;
+        ? `Flexible ${slaLabel} window allows next-wave dispatch.`
+        : `Tight ${slaLabel} SLA requires immediate backup dispatch.`;
     return `All available trucks are at capacity. Split load across spare vehicle headroom or hire 1 extra ${suggestedSize}. (${slaNote})`;
   }
 
@@ -90,12 +167,14 @@ function buildOverflowRecommendation(order, availableVehicles, idleVehicles) {
 
 /**
  * Runs the Smart Dispatch Optimization Engine:
+ * Step 0: Separates active orders from Delayed/On-Hold orders.
  * Step 1: Locks manually assigned orders onto their chosen vehicles (flagging overloads/in-transit conflicts).
  * Step 2: Groups remaining "auto" orders by Destination Zone / Corridor and packs them around remaining
  *         capacities of Available vehicles using Urgency-Weighted First-Fit Decreasing (FFD).
- * Step 3: Generates Operational Alerts, KPIs (including Weekly Savings), and human-readable reasoning.
+ * Step 3: Computes Transit Duration, Destination ETA, SLA Buffers, Operational Alerts, and KPIs.
  */
 export function runDispatchOptimization(orders, vehicles, options = { consolidateCorridors: true }) {
+  const generatedAt = new Date().toISOString();
   const availableVehicles = vehicles.filter((v) => v.status === 'Available');
   const inTransitVehicles = vehicles.filter((v) => v.status !== 'Available');
 
@@ -120,16 +199,28 @@ export function runDispatchOptimization(orders, vehicles, options = { consolidat
     return state;
   });
 
+  const delayedOrders = [];
+  const activeOrders = [];
   const manualOrders = [];
   const autoOrders = [];
 
   for (const order of orders) {
+    const slaHours = getOrderSlaHours(order);
     const enriched = {
       ...order,
+      slaHours,
       assignedVehicleId: order.assignedVehicleId || 'auto',
-      urgencyScore: computeUrgencyScore(order),
-      highRisk: isHighDelayRisk(order),
+      isDelayed: Boolean(order.isDelayed),
+      urgencyScore: computeUrgencyScore({ ...order, slaHours }),
+      highRisk: isHighDelayRisk({ ...order, slaHours }),
     };
+
+    if (enriched.isDelayed) {
+      delayedOrders.push(enriched);
+      continue;
+    }
+
+    activeOrders.push(enriched);
     if (enriched.assignedVehicleId !== 'auto') {
       manualOrders.push({ ...enriched, assignmentMode: 'manual' });
     } else {
@@ -139,6 +230,18 @@ export function runDispatchOptimization(orders, vehicles, options = { consolidat
 
   const unassignedOrders = [];
   const alerts = [];
+
+  if (delayedOrders.length > 0) {
+    alerts.push({
+      id: 'delayed-orders-hold',
+      type: 'delayed_hold',
+      severity: 'amber',
+      title: `${delayedOrders.length} ${delayedOrders.length === 1 ? 'Order' : 'Orders'} Held / Delayed`,
+      message: `Excluded from this dispatch wave until resumed: ${delayedOrders
+        .map((o) => `${o.id} (${o.destinationZone})`)
+        .join(', ')}.`,
+    });
+  }
 
   // STEP 1: Lock manually assigned orders onto their target vehicles
   for (const order of manualOrders) {
@@ -223,14 +326,13 @@ export function runDispatchOptimization(orders, vehicles, options = { consolidat
       if (group.totalWeight > totalRemainingCapacity) {
         const rankDiff = (PRIORITY_RANK[b.priority] || 1) - (PRIORITY_RANK[a.priority] || 1);
         if (rankDiff !== 0) return rankDiff;
-        if (a.deadlineHours !== b.deadlineHours) return a.deadlineHours - b.deadlineHours;
+        if (a.slaHours !== b.slaHours) return a.slaHours - b.slaHours;
       }
       if (b.weightKg !== a.weightKg) return b.weightKg - a.weightKg;
       return b.urgencyScore - a.urgencyScore;
     });
 
     for (const order of groupOrders) {
-      // Candidate 1: Available already-opened vehicle covering the same corridor/zone with remaining capacity
       const openSameGroup = vehicleStates
         .filter(
           (vs) =>
@@ -246,7 +348,6 @@ export function runDispatchOptimization(orders, vehicles, options = { consolidat
           return a.vehicle.fuelCostPerKm - b.vehicle.fuelCostPerKm;
         });
 
-      // Candidate 2: Available unused vehicle that fits this order (cheapest cost/km first)
       const unusedFitting = vehicleStates
         .filter(
           (vs) =>
@@ -278,7 +379,7 @@ export function runDispatchOptimization(orders, vehicles, options = { consolidat
     }
   }
 
-  // Build truck assignment cards
+  // STEP 3: Build truck assignment cards + ETA calculations
   const assignments = vehicleStates
     .filter((vs) => vs.assignedOrders.length > 0)
     .map((vs) => {
@@ -290,8 +391,22 @@ export function runDispatchOptimization(orders, vehicles, options = { consolidat
       const manualCount = vs.assignedOrders.filter((o) => o.assignmentMode === 'manual').length;
       const autoCount = vs.assignedOrders.length - manualCount;
       const isOverloaded = vs.usedWeightKg > vs.vehicle.maxCapacityKg;
-      const badge = getVehicleStatusBadge(utilizationPct, highRiskOrders.length > 0);
       const tripsSaved = Math.max(0, vs.assignedOrders.length - 1);
+
+      const eta = computeVehicleTransitEta(vs.assignedOrders, uniqueZones, generatedAt);
+      const badge = getVehicleStatusBadge(utilizationPct, highRiskOrders.length > 0, eta.isTransitDelayed);
+
+      if (eta.isTransitDelayed) {
+        alerts.push({
+          id: `transit-delay-${vs.vehicle.id}`,
+          type: 'transit_delay',
+          severity: 'red',
+          title: `SLA Transit Delay Risk — ${vs.vehicle.id} (${vs.vehicle.name})`,
+          message: `Estimated transit (${eta.estimatedTransitLabel}, ETA ${eta.etaLabel}) exceeds tightest SLA deadline (${eta.tightestSlaLabel}) by ${formatBufferHours(
+            Math.abs(eta.slaBufferHours)
+          )}. Split stops or use a faster direct dispatch.`,
+        });
+      }
 
       const reasons = [];
       const mixLabel =
@@ -322,9 +437,15 @@ export function runDispatchOptimization(orders, vehicles, options = { consolidat
         );
       }
 
+      reasons.push(
+        `est. ${eta.estimatedTransitLabel} transit (${eta.totalDistanceKm} km, ${eta.stopCount} ${
+          eta.stopCount === 1 ? 'stop' : 'stops'
+        }, ETA ${eta.etaLabel})`
+      );
+
       if (highRiskOrders.length > 0) {
         const flaggedText = highRiskOrders
-          .map((o) => `Order #${o.id} as HIGH DELAY RISK due to ${o.deadlineHours}-hour deadline`)
+          .map((o) => `Order #${o.id} as HIGH DELAY RISK due to ${formatSlaDuration(o.slaHours)} deadline`)
           .join('; ');
         reasons.push(`flagged ${flaggedText}`);
       }
@@ -343,6 +464,7 @@ export function runDispatchOptimization(orders, vehicles, options = { consolidat
         autoCount,
         tripsSaved,
         highRiskOrders,
+        eta,
         badge,
         reasoning: reasons.join('; ') + '.',
       };
@@ -364,12 +486,14 @@ export function runDispatchOptimization(orders, vehicles, options = { consolidat
       type: 'overflow',
       severity: 'red',
       title: `Capacity Overflow — ${order.id} Unassigned (${order.weightKg.toLocaleString()} kg)`,
-      message: `${order.clientName} (${order.destinationZone}, ${order.priority} · ${order.deadlineHours}h SLA) could not be packed. ${order.recommendation}`,
+      message: `${order.clientName} (${order.destinationZone}, ${order.priority} · ${formatSlaDuration(
+        order.slaHours
+      )} SLA) could not be packed. ${order.recommendation}`,
     });
   }
 
   // Emit High-Risk SLA Alerts
-  const highRiskPending = orders.filter((o) => isHighDelayRisk(o));
+  const highRiskPending = activeOrders.filter((o) => isHighDelayRisk(o));
   if (highRiskPending.length > 0) {
     alerts.push({
       id: 'sla-warning-summary',
@@ -377,7 +501,7 @@ export function runDispatchOptimization(orders, vehicles, options = { consolidat
       severity: 'amber',
       title: `${highRiskPending.length} High-Risk SLA ${highRiskPending.length === 1 ? 'Order' : 'Orders'} (Deadline ≤ 6 hrs)`,
       message: `Immediate gate release required for ${highRiskPending
-        .map((o) => `${o.id} (${o.destinationZone}, ${o.deadlineHours}h)`)
+        .map((o) => `${o.id} (${o.destinationZone}, ${formatSlaDuration(o.slaHours)})`)
         .join(', ')}.`,
     });
   }
@@ -397,12 +521,14 @@ export function runDispatchOptimization(orders, vehicles, options = { consolidat
   const highRiskCount = highRiskPending.length;
   const totalAssignedOrders = assignments.reduce((s, a) => s + a.orders.length, 0);
   const manualOverloadCount = assignments.filter((a) => a.isOverloaded).length;
+  const transitDelayCount = assignments.filter((a) => a.eta.isTransitDelayed).length;
 
   return {
-    generatedAt: new Date().toISOString(),
+    generatedAt,
     consolidateCorridors: Boolean(options.consolidateCorridors),
     assignments,
     unassignedOrders: enrichedUnassigned,
+    delayedOrders,
     idleVehicles,
     inTransitVehicles,
     alerts,
@@ -413,9 +539,11 @@ export function runDispatchOptimization(orders, vehicles, options = { consolidat
       weeklySavingsInr,
       highRiskCount,
       totalAssignedOrders,
-      totalOrders: orders.length,
+      totalOrders: activeOrders.length,
+      delayedCount: delayedOrders.length,
       overflowCount: enrichedUnassigned.length,
       manualOverloadCount,
+      transitDelayCount,
       activeTrucksUsed: assignments.length,
       availableFleetCount: availableVehicles.length,
     },

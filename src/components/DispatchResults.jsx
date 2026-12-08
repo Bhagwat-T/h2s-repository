@@ -4,12 +4,14 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
+  Clock,
   Copy,
   Download,
   FileText,
   Lightbulb,
   Lock,
   MapPin,
+  Navigation,
   Printer,
   ShieldAlert,
   Sparkles,
@@ -18,6 +20,7 @@ import {
 } from 'lucide-react';
 import KpiDashboard from './KpiDashboard.jsx';
 import { buildManifestCsv, buildManifestText, triggerFileDownload } from '../utils/manifestExport.js';
+import { formatSlaDuration } from '../utils/timeFormatting.js';
 
 const BADGE_CLASSES = {
   green:
@@ -258,6 +261,37 @@ export default function DispatchResults({
                     </span>
                   </div>
 
+                  {/* Compact ETA & Transit Badge */}
+                  {assignment.eta && (
+                    <div
+                      className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
+                        assignment.eta.isTransitDelayed
+                          ? 'border-rose-200 bg-rose-50/70 text-rose-900 dark:border-rose-900/70 dark:bg-rose-950/40 dark:text-rose-200'
+                          : 'border-emerald-200 bg-emerald-50/60 text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span className="inline-flex items-center gap-1 font-semibold">
+                          <Clock className="h-3.5 w-3.5" />
+                          Transit: {assignment.eta.estimatedTransitLabel}
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-semibold">
+                          <Navigation className="h-3.5 w-3.5" />
+                          ETA: {assignment.eta.etaLabel}
+                        </span>
+                      </div>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          assignment.eta.isTransitDelayed
+                            ? 'bg-rose-600 text-white'
+                            : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/70 dark:text-emerald-200'
+                        }`}
+                      >
+                        {assignment.eta.slaStatusLabel}
+                      </span>
+                    </div>
+                  )}
+
                   {/* Capacity Bar */}
                   <div className="mt-4 rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60">
                     <div className="mb-1.5 flex items-center justify-between text-xs">
@@ -352,8 +386,8 @@ export default function DispatchResults({
                               }`}
                             >
                               {order.highRisk
-                                ? `HIGH RISK (${order.deadlineHours}h)`
-                                : `${order.priority} · ${order.deadlineHours}h`}
+                                ? `HIGH RISK (${formatSlaDuration(order.slaHours ?? order.deadlineHours)})`
+                                : `${order.priority} · ${formatSlaDuration(order.slaHours ?? order.deadlineHours)}`}
                             </span>
                           </div>
                         </div>
@@ -380,6 +414,89 @@ export default function DispatchResults({
           </div>
         )}
       </section>
+
+      {/* 4. Dedicated Estimated Transit & Arrival Schedule Section */}
+      {dispatchResult.assignments.length > 0 && (
+        <section
+          aria-label="Estimated Transit & Arrival Schedule"
+          className="rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+            <div className="flex items-center gap-2">
+              <Navigation className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  Estimated Transit &amp; Arrival Schedule
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Highway transit estimate + 30 min handling buffer per consolidated stop vs. tightest order SLA
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
+                <tr>
+                  <th className="px-5 py-3">Vehicle</th>
+                  <th className="px-4 py-3">Assigned Corridor</th>
+                  <th className="px-4 py-3">Distance &amp; Stops</th>
+                  <th className="px-4 py-3">Est. Transit Duration</th>
+                  <th className="px-4 py-3">Estimated Arrival (ETA)</th>
+                  <th className="px-5 py-3">SLA Buffer / Risk Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {dispatchResult.assignments.map((a) => {
+                  const eta = a.eta;
+                  if (!eta) return null;
+                  return (
+                    <tr
+                      key={a.vehicle.id}
+                      className="transition hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                    >
+                      <td className="px-5 py-3.5">
+                        <div className="font-bold text-slate-900 dark:text-slate-100">{a.vehicle.id}</div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">{a.vehicle.name}</div>
+                      </td>
+                      <td className="px-4 py-3.5 font-medium text-slate-700 dark:text-slate-300">
+                        {a.groupName}
+                      </td>
+                      <td className="px-4 py-3.5 tabular-nums text-slate-700 dark:text-slate-300">
+                        <span className="font-semibold text-slate-900 dark:text-slate-100">
+                          {eta.totalDistanceKm} km
+                        </span>{' '}
+                        · {eta.stopCount} {eta.stopCount === 1 ? 'stop' : 'stops'}
+                      </td>
+                      <td className="px-4 py-3.5 font-bold tabular-nums text-slate-900 dark:text-slate-100">
+                        {eta.estimatedTransitLabel}
+                      </td>
+                      <td className="px-4 py-3.5 font-semibold text-indigo-700 dark:text-indigo-300">
+                        {eta.etaLabel}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                            eta.isTransitDelayed
+                              ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-200'
+                              : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-200'
+                          }`}
+                        >
+                          {eta.slaStatusLabel}
+                        </span>
+                        <div className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+                          Tightest SLA: {eta.tightestSlaLabel}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {/* Overflow / Unassigned Orders Detail List */}
       {dispatchResult.unassignedOrders.length > 0 && (
@@ -415,7 +532,7 @@ export default function DispatchResults({
                       {order.weightKg.toLocaleString()} kg
                     </span>
                     <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-bold text-rose-800 dark:bg-rose-950/80 dark:text-rose-200">
-                      {order.priority} · {order.deadlineHours}h SLA
+                      {order.priority} · {formatSlaDuration(order.slaHours ?? order.deadlineHours)} SLA
                     </span>
                   </div>
                 </div>

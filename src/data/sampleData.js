@@ -8,6 +8,11 @@ export const INDUSTRIAL_ZONES = [
   'Ranjangaon MIDC',
   'Bhosari MIDC',
   'Kolhapur',
+  'Aurangabad Waluj MIDC',
+  'Nagpur Hingna MIDC',
+  'Ahmedabad Sanand GIDC',
+  'Bengaluru Peenya Industrial',
+  'Chennai Sriperumbudur',
 ];
 
 export const ZONE_CORRIDOR_MAP = {
@@ -23,6 +28,35 @@ export const ZONE_CORRIDOR_MAP = {
   'kolhapur': 'South MH NH48 Corridor',
   'shirwal': 'South MH NH48 Corridor',
   'ranjangaon midc': 'Pune East Corridor',
+  'aurangabad waluj midc': 'Marathwada Samruddhi Corridor',
+  'nagpur hingna midc': 'Nagpur Samruddhi Long-Haul',
+  'ahmedabad sanand gidc': 'West NH48 Long-Haul',
+  'bengaluru peenya industrial': 'South NH48 Long-Haul',
+  'chennai sriperumbudur': 'Southeast Long-Haul',
+};
+
+/**
+ * Default distance (km) and highway driving speed metadata per destination zone
+ * (assuming dispatch from Pune Central Industrial Hub).
+ */
+export const ZONE_TRANSIT_META = {
+  'pune chakan midc': { distanceKm: 38, avgSpeedKmph: 32 },
+  'talegaon industrial area': { distanceKm: 45, avgSpeedKmph: 34 },
+  'pimpri': { distanceKm: 22, avgSpeedKmph: 30 },
+  'bhosari midc': { distanceKm: 26, avgSpeedKmph: 30 },
+  'ranjangaon midc': { distanceKm: 58, avgSpeedKmph: 38 },
+  'shirwal': { distanceKm: 55, avgSpeedKmph: 40 },
+  'satara': { distanceKm: 115, avgSpeedKmph: 44 },
+  'taloja midc': { distanceKm: 128, avgSpeedKmph: 42 },
+  'thane': { distanceKm: 148, avgSpeedKmph: 40 },
+  'mumbai bhiwandi': { distanceKm: 155, avgSpeedKmph: 40 },
+  'nashik': { distanceKm: 210, avgSpeedKmph: 42 },
+  'kolhapur': { distanceKm: 235, avgSpeedKmph: 45 },
+  'aurangabad waluj midc': { distanceKm: 240, avgSpeedKmph: 46 },
+  'ahmedabad sanand gidc': { distanceKm: 660, avgSpeedKmph: 44 },
+  'nagpur hingna midc': { distanceKm: 720, avgSpeedKmph: 45 },
+  'bengaluru peenya industrial': { distanceKm: 840, avgSpeedKmph: 43 },
+  'chennai sriperumbudur': { distanceKm: 1180, avgSpeedKmph: 44 },
 };
 
 export const INITIAL_ORDERS = [
@@ -32,8 +66,9 @@ export const INITIAL_ORDERS = [
     destinationZone: 'Pune Chakan MIDC',
     weightKg: 1850,
     priority: 'Urgent',
-    deadlineHours: 4,
+    slaHours: 4,
     assignedVehicleId: 'auto',
+    isDelayed: false,
   },
   {
     id: 'ORD-102',
@@ -41,8 +76,9 @@ export const INITIAL_ORDERS = [
     destinationZone: 'Talegaon Industrial Area',
     weightKg: 1650,
     priority: 'Standard',
-    deadlineHours: 10,
+    slaHours: 10,
     assignedVehicleId: 'auto',
+    isDelayed: false,
   },
   {
     id: 'ORD-103',
@@ -50,8 +86,9 @@ export const INITIAL_ORDERS = [
     destinationZone: 'Pimpri',
     weightKg: 1250,
     priority: 'Urgent',
-    deadlineHours: 5,
+    slaHours: 5,
     assignedVehicleId: 'auto',
+    isDelayed: false,
   },
   {
     id: 'ORD-104',
@@ -59,8 +96,9 @@ export const INITIAL_ORDERS = [
     destinationZone: 'Nashik',
     weightKg: 2100,
     priority: 'Standard',
-    deadlineHours: 12,
+    slaHours: 12,
     assignedVehicleId: 'auto',
+    isDelayed: false,
   },
   {
     id: 'ORD-105',
@@ -68,8 +106,9 @@ export const INITIAL_ORDERS = [
     destinationZone: 'Mumbai Bhiwandi',
     weightKg: 4800,
     priority: 'Standard',
-    deadlineHours: 14,
+    slaHours: 14,
     assignedVehicleId: 'auto',
+    isDelayed: false,
   },
   {
     id: 'ORD-106',
@@ -77,8 +116,9 @@ export const INITIAL_ORDERS = [
     destinationZone: 'Satara',
     weightKg: 2200,
     priority: 'Flexible',
-    deadlineHours: 24,
+    slaHours: 30,
     assignedVehicleId: 'auto',
+    isDelayed: false,
   },
 ];
 

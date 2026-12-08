@@ -27,7 +27,9 @@ function normalizeOrders(list) {
   if (!Array.isArray(list)) return INITIAL_ORDERS;
   return list.map((o) => ({
     ...o,
+    slaHours: Math.max(1, Math.round(Number(o.slaHours ?? o.deadlineHours ?? 24) || 1)),
     assignedVehicleId: o.assignedVehicleId || 'auto',
+    isDelayed: Boolean(o.isDelayed),
   }));
 }
 
@@ -218,6 +220,22 @@ export default function App() {
     );
   };
 
+  const handleAdjustSlaHours = (orderId, deltaHours) => {
+    setOrders((prev) =>
+      prev.map((o) => {
+        if (o.id !== orderId) return o;
+        const current = Math.max(1, Number(o.slaHours ?? o.deadlineHours ?? 12));
+        return { ...o, slaHours: Math.max(1, current + deltaHours) };
+      })
+    );
+  };
+
+  const handleToggleDelayOrder = (orderId) => {
+    setOrders((prev) =>
+      prev.map((o) => (o.id === orderId ? { ...o, isDelayed: !o.isDelayed } : o))
+    );
+  };
+
   const handleRemoveOrder = (orderId) => {
     setOrders((prev) => prev.filter((o) => o.id !== orderId));
   };
@@ -402,6 +420,8 @@ export default function App() {
                   onAddOrder={handleAddOrder}
                   onUpdatePriority={handleUpdatePriority}
                   onUpdateAssignedVehicle={handleUpdateAssignedVehicle}
+                  onAdjustSlaHours={handleAdjustSlaHours}
+                  onToggleDelayOrder={handleToggleDelayOrder}
                   onRemoveOrder={handleRemoveOrder}
                 />
               </div>

@@ -1,7 +1,19 @@
 import { useMemo, useState } from 'react';
-import { AlertCircle, Clock, Lock, MapPin, PackagePlus, Sparkles, Trash2, X } from 'lucide-react';
+import {
+  AlertCircle,
+  Clock,
+  Lock,
+  MapPin,
+  PackagePlus,
+  PauseCircle,
+  PlayCircle,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { INDUSTRIAL_ZONES } from '../data/sampleData.js';
-import { isHighDelayRisk } from '../utils/dispatchOptimizer.js';
+import { getOrderSlaHours, getZoneTransitMeta, isHighDelayRisk } from '../utils/dispatchOptimizer.js';
+import { formatSlaDuration } from '../utils/timeFormatting.js';
 
 const PRIORITY_STYLES = {
   Urgent:
@@ -29,6 +41,8 @@ export default function OrderManagement({
   onAddOrder,
   onUpdatePriority,
   onUpdateAssignedVehicle,
+  onAdjustSlaHours,
+  onToggleDelayOrder,
   onRemoveOrder,
 }) {
   const availableVehicles = useMemo(
@@ -48,7 +62,9 @@ export default function OrderManagement({
     destinationZone: '',
     weightKg: '',
     priority: 'Standard',
-    deadlineHours: '12',
+    slaDays: '0',
+    slaHoursPart: '12',
+    distanceKm: '',
     assignedVehicleId: 'auto',
   });
   const [errors, setErrors] = useState([]);
@@ -60,7 +76,9 @@ export default function OrderManagement({
       destinationZone: '',
       weightKg: '',
       priority: 'Standard',
-      deadlineHours: '12',
+      slaDays: '0',
+      slaHoursPart: '12',
+      distanceKm: '',
       assignedVehicleId: 'auto',
     });
     setErrors([]);
@@ -72,6 +90,13 @@ export default function OrderManagement({
     if (errors.length > 0) setErrors([]);
   };
 
+  const zonePreviewMeta = form.destinationZone.trim()
+    ? getZoneTransitMeta(form.destinationZone)
+    : null;
+
+  const previewTotalSlaHours =
+    Math.max(0, Number(form.slaDays) || 0) * 24 + Math.max(0, Number(form.slaHoursPart) || 0);
+
   const handleSubmit = (e) => {
     e.preventDefault();
     const validationErrors = [];
@@ -80,7 +105,10 @@ export default function OrderManagement({
     const trimmedClient = form.clientName.trim();
     const trimmedZone = form.destinationZone.trim();
     const parsedWeight = Number(form.weightKg);
-    const parsedDeadline = Number(form.deadlineHours);
+    const parsedDays = Number(form.slaDays === '' ? 0 : form.slaDays);
+    const parsedHoursPart = Number(form.slaHoursPart === '' ? 0 : form.slaHoursPart);
+    const totalSlaHours = parsedDays * 24 + parsedHoursPart;
+    const parsedDistance = form.distanceKm.trim() === '' ? null : Number(form.distanceKm);
 
     if (!trimmedId) {
       validationErrors.push('Order ID is required.');
@@ -108,8 +136,18 @@ export default function OrderManagement({
       );
     }
 
-    if (!Number.isFinite(parsedDeadline) || parsedDeadline <= 0) {
-      validationErrors.push('Deadline Window must be at least 1 hour.');
+    if (
+      !Number.isFinite(parsedDays) ||
+      !Number.isFinite(parsedHoursPart) ||
+      parsedDays < 0 ||
+      parsedHoursPart < 0 ||
+      totalSlaHours < 1
+    ) {
+      validationErrors.push('Delivery SLA deadline must be at least 1 hour (Days ≥ 0, Hours ≥ 0).');
+    }
+
+    if (parsedDistance !== null && (!Number.isFinite(parsedDistance) || parsedDistance <= 0)) {
+      validationErrors.push('Route Distance (km) must be greater than 0 if specified.');
     }
 
     if (validationErrors.length > 0) {
@@ -123,8 +161,10 @@ export default function OrderManagement({
       destinationZone: trimmedZone,
       weightKg: Math.round(parsedWeight),
       priority: form.priority,
-      deadlineHours: Math.round(parsedDeadline),
+      slaHours: Math.round(totalSlaHours),
+      ...(parsedDistance ? { distanceKm: Math.round(parsedDistance) } : {}),
       assignedVehicleId: form.assignedVehicleId || 'auto',
+      isDelayed: false,
     };
 
     onAddOrder(newOrder);
@@ -132,7 +172,9 @@ export default function OrderManagement({
     setErrors([]);
   };
 
-  const totalPendingKg = orders.reduce((s, o) => s + o.weightKg, 0);
+  const activeOrders = orders.filter((o) => !o.isDelayed);
+  const delayedCount = orders.length - activeOrders.length;
+  const totalPendingKg = activeOrders.reduce((s, o) => s + o.weightKg, 0);
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
@@ -143,8 +185,8 @@ export default function OrderManagement({
             Pending Industrial Orders
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {orders.length} {orders.length === 1 ? 'order' : 'orders'} ({totalPendingKg.toLocaleString()} kg) · Largest
-            available truck:{' '}
+            {activeOrders.length} active ({totalPendingKg.toLocaleString()} kg)
+            {delayedCount > 0 ? ` · ${delayedCount} delayed` : ''} · Largest available truck:{' '}
             <span className="font-semibold text-slate-700 dark:text-slate-200">
               {maxAvailableCapacity > 0 ? `${maxAvailableCapacity.toLocaleString()} kg` : 'None available'}
             </span>
@@ -169,14 +211,20 @@ export default function OrderManagement({
       ) : (
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {orders.map((order) => {
-            const highRisk = isHighDelayRisk(order);
+            const slaHours = getOrderSlaHours(order);
+            const highRisk = !order.isDelayed && isHighDelayRisk(order);
             const assignedVehId = order.assignedVehicleId || 'auto';
             const isManual = assignedVehId !== 'auto';
+            const isDelayed = Boolean(order.isDelayed);
 
             return (
               <div
                 key={order.id}
-                className="p-4 transition hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                className={`p-4 transition ${
+                  isDelayed
+                    ? 'bg-slate-50/90 opacity-75 dark:bg-slate-950/60'
+                    : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40'
+                }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
@@ -185,10 +233,16 @@ export default function OrderManagement({
                       <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
                         {order.clientName}
                       </span>
-                      {highRisk && (
-                        <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-800 dark:bg-rose-950/80 dark:text-rose-200">
-                          SLA Risk
+                      {isDelayed ? (
+                        <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                          Delayed / Held
                         </span>
+                      ) : (
+                        highRisk && (
+                          <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-800 dark:bg-rose-950/80 dark:text-rose-200">
+                            SLA Risk
+                          </span>
+                        )
                       )}
                     </div>
 
@@ -196,29 +250,93 @@ export default function OrderManagement({
                       <span className="inline-flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300">
                         <MapPin className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />
                         {order.destinationZone}
+                        {order.distanceKm ? ` (${order.distanceKm} km)` : ''}
                       </span>
                       <span className="font-bold tabular-nums text-slate-900 dark:text-slate-100">
                         {order.weightKg.toLocaleString()} kg
                       </span>
-                      <span
-                        className={`inline-flex items-center gap-1 font-medium ${
-                          highRisk ? 'text-rose-600 dark:text-rose-400' : ''
-                        }`}
-                      >
-                        <Clock className="h-3.5 w-3.5" />
-                        {order.deadlineHours}h deadline
-                      </span>
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onRemoveOrder(order.id)}
-                    aria-label={`Remove order ${order.id}`}
-                    className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400 cursor-pointer"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  {/* Delay / Resume + Remove */}
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onToggleDelayOrder(order.id)}
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                        isDelayed
+                          ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          : 'border-slate-300 bg-white text-slate-700 hover:bg-amber-50 hover:text-amber-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-amber-950/40 dark:hover:text-amber-300'
+                      }`}
+                    >
+                      {isDelayed ? (
+                        <>
+                          <PlayCircle className="h-3.5 w-3.5" />
+                          Resume
+                        </>
+                      ) : (
+                        <>
+                          <PauseCircle className="h-3.5 w-3.5" />
+                          Delay
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onRemoveOrder(order.id)}
+                      aria-label={`Remove order ${order.id}`}
+                      className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400 cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Multi-Day + Hours SLA Quick Stepper Controls */}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-800/50">
+                  <div className="flex items-center gap-1.5 text-xs">
+                    <Clock
+                      className={`h-3.5 w-3.5 ${
+                        highRisk ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'
+                      }`}
+                    />
+                    <span className="font-semibold text-slate-500 dark:text-slate-400">SLA Window:</span>
+                    <span
+                      className={`font-bold tabular-nums ${
+                        highRisk
+                          ? 'text-rose-700 dark:text-rose-300'
+                          : 'text-slate-900 dark:text-slate-100'
+                      }`}
+                    >
+                      {formatSlaDuration(slaHours)}
+                    </span>
+                    {slaHours >= 24 && (
+                      <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                        ({slaHours}h)
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    {[
+                      { label: '-1d', delta: -24 },
+                      { label: '-1h', delta: -1 },
+                      { label: '+1h', delta: 1 },
+                      { label: '+1d', delta: 24 },
+                    ].map(({ label, delta }) => (
+                      <button
+                        key={label}
+                        type="button"
+                        disabled={delta < 0 && slaHours <= 1}
+                        onClick={() => onAdjustSlaHours(order.id, delta)}
+                        aria-label={`Adjust ${order.id} SLA by ${label}`}
+                        className="rounded-md border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 {/* Inline Controls: Priority + Manual/Auto Vehicle Assignment */}
@@ -284,7 +402,7 @@ export default function OrderManagement({
           aria-label="Add Pending Dispatch Order"
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs dark:bg-black/70"
         >
-          <div className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
+          <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <PackagePlus className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
@@ -351,7 +469,7 @@ export default function OrderManagement({
                     list="industrial-zones-list"
                     value={form.destinationZone}
                     onChange={(e) => handleFieldChange('destinationZone', e.target.value)}
-                    placeholder="e.g. Pune Chakan MIDC"
+                    placeholder="e.g. Nagpur Hingna MIDC"
                     className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                   />
                   <datalist id="industrial-zones-list">
@@ -359,6 +477,29 @@ export default function OrderManagement({
                       <option key={z} value={z} />
                     ))}
                   </datalist>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="modal-order-distance"
+                    className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300"
+                  >
+                    Route Distance (km, optional)
+                  </label>
+                  <input
+                    id="modal-order-distance"
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={form.distanceKm}
+                    onChange={(e) => handleFieldChange('distanceKm', e.target.value)}
+                    placeholder={
+                      zonePreviewMeta
+                        ? `Auto (~${zonePreviewMeta.distanceKm} km)`
+                        : 'Auto (~120 km default)'
+                    }
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  />
                 </div>
 
                 <div>
@@ -399,22 +540,52 @@ export default function OrderManagement({
                   </select>
                 </div>
 
-                <div>
-                  <label
-                    htmlFor="modal-order-deadline"
-                    className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300"
-                  >
-                    Deadline Window (hours)
-                  </label>
-                  <input
-                    id="modal-order-deadline"
-                    type="number"
-                    min="1"
-                    step="1"
-                    value={form.deadlineHours}
-                    onChange={(e) => handleFieldChange('deadlineHours', e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                  />
+                {/* Multi-Day + Hours Delivery SLA Inputs */}
+                <div className="sm:col-span-2">
+                  <div className="mb-1 flex items-center justify-between">
+                    <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                      Delivery SLA Deadline (Days + Hours)
+                    </span>
+                    <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                      Total: {previewTotalSlaHours >= 1 ? `${formatSlaDuration(previewTotalSlaHours)} (${previewTotalSlaHours}h)` : 'Invalid'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        htmlFor="modal-order-days"
+                        className="mb-1 block text-[11px] text-slate-500 dark:text-slate-400"
+                      >
+                        Days
+                      </label>
+                      <input
+                        id="modal-order-days"
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={form.slaDays}
+                        onChange={(e) => handleFieldChange('slaDays', e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="modal-order-hours"
+                        className="mb-1 block text-[11px] text-slate-500 dark:text-slate-400"
+                      >
+                        Hours
+                      </label>
+                      <input
+                        id="modal-order-hours"
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={form.slaHoursPart}
+                        onChange={(e) => handleFieldChange('slaHoursPart', e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 <div className="sm:col-span-2">
