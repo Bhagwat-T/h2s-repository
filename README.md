@@ -102,7 +102,7 @@ npm run preview
 
 ## Live Application Link
 
-> **Live Demo:** _[Add your deployed Vercel URL here, e.g., `https://logipulse-dispatch.vercel.app`]_
+> **Live Demo:** https://h2s-repository.vercel.app
 
 ---
 
