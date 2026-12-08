@@ -16,12 +16,9 @@ import { getOrderSlaHours, getZoneTransitMeta, isHighDelayRisk } from '../utils/
 import { formatSlaDuration } from '../utils/timeFormatting.js';
 
 const PRIORITY_STYLES = {
-  Urgent:
-    'bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-950/70 dark:text-rose-200 dark:border-rose-800',
-  Standard:
-    'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/70 dark:text-amber-200 dark:border-amber-800',
-  Flexible:
-    'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-200 dark:border-emerald-800',
+  Urgent: 'bg-red-500/10 text-[#EF4444] border-red-500/20',
+  Standard: 'bg-amber-500/10 text-[#F59E0B] border-amber-500/20',
+  Flexible: 'bg-emerald-500/10 text-[#10B981] border-emerald-500/20',
 };
 
 function getNextOrderId(orders) {
@@ -177,17 +174,17 @@ export default function OrderManagement({
   const totalPendingKg = activeOrders.reduce((s, o) => s + o.weightKg, 0);
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+    <div className="rounded-xl border border-[#E2E8F0] bg-white shadow-xs dark:border-[#1E293B] dark:bg-[#111827]">
       {/* Panel Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] px-6 py-5 dark:border-[#1E293B]">
         <div>
-          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+          <h2 className="text-base font-bold text-[#0F172A] dark:text-[#F8FAFC]">
             Pending Industrial Orders
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-0.5 text-xs tabular-nums text-[#475569] dark:text-[#94A3B8]">
             {activeOrders.length} active ({totalPendingKg.toLocaleString()} kg)
             {delayedCount > 0 ? ` · ${delayedCount} delayed` : ''} · Largest available truck:{' '}
-            <span className="font-semibold text-slate-700 dark:text-slate-200">
+            <span className="font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
               {maxAvailableCapacity > 0 ? `${maxAvailableCapacity.toLocaleString()} kg` : 'None available'}
             </span>
           </p>
@@ -196,7 +193,7 @@ export default function OrderManagement({
         <button
           type="button"
           onClick={openModal}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#1D4ED8] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] cursor-pointer"
         >
           <PackagePlus className="h-3.5 w-3.5" />
           + Add Order
@@ -205,11 +202,11 @@ export default function OrderManagement({
 
       {/* Orders List */}
       {orders.length === 0 ? (
-        <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+        <div className="p-10 text-center text-sm text-[#475569] dark:text-[#94A3B8]">
           No pending orders in queue. Click <strong>+ Add Order</strong> or <strong>Load Demo Scenario</strong>.
         </div>
       ) : (
-        <div className="divide-y divide-slate-100 dark:divide-slate-800">
+        <div className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
           {orders.map((order) => {
             const slaHours = getOrderSlaHours(order);
             const highRisk = !order.isDelayed && isHighDelayRisk(order);
@@ -220,39 +217,43 @@ export default function OrderManagement({
             return (
               <div
                 key={order.id}
-                className={`p-4 transition ${
+                className={`p-5 transition ${
                   isDelayed
-                    ? 'bg-slate-50/90 opacity-75 dark:bg-slate-950/60'
-                    : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40'
+                    ? 'bg-[#F8FAFC]/70 opacity-75 dark:bg-[#0B0F17]/60'
+                    : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/30'
                 }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-slate-900 dark:text-slate-100">{order.id}</span>
-                      <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                      <span className="font-bold text-[#0F172A] dark:text-[#F8FAFC]">{order.id}</span>
+                      <span className="text-sm font-medium text-[#475569] dark:text-[#94A3B8]">
                         {order.clientName}
                       </span>
                       {isDelayed ? (
-                        <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                        <span className="rounded-full bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#F59E0B]">
                           Delayed / Held
                         </span>
                       ) : (
                         highRisk && (
-                          <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-800 dark:bg-rose-950/80 dark:text-rose-200">
+                          <span className="rounded-full bg-red-500/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#EF4444]">
                             SLA Risk
                           </span>
                         )
                       )}
                     </div>
 
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
-                      <span className="inline-flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300">
-                        <MapPin className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />
+                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#475569] dark:text-[#94A3B8]">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-[#0F172A] dark:text-[#F8FAFC]">
+                        <MapPin className="h-3.5 w-3.5 text-[#3B82F6]" />
                         {order.destinationZone}
-                        {order.distanceKm ? ` (${order.distanceKm} km)` : ''}
+                        {order.distanceKm ? (
+                          <span className="tabular-nums text-[#475569] dark:text-[#94A3B8]">
+                            ({order.distanceKm} km)
+                          </span>
+                        ) : null}
                       </span>
-                      <span className="font-bold tabular-nums text-slate-900 dark:text-slate-100">
+                      <span className="font-bold tabular-nums text-[#0F172A] dark:text-[#F8FAFC]">
                         {order.weightKg.toLocaleString()} kg
                       </span>
                     </div>
@@ -265,8 +266,8 @@ export default function OrderManagement({
                       onClick={() => onToggleDelayOrder(order.id)}
                       className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
                         isDelayed
-                          ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                          : 'border-slate-300 bg-white text-slate-700 hover:bg-amber-50 hover:text-amber-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-amber-950/40 dark:hover:text-amber-300'
+                          ? 'border-emerald-500/30 bg-emerald-500/10 text-[#10B981] hover:bg-emerald-500/15'
+                          : 'border-[#E2E8F0] bg-white text-[#475569] hover:border-amber-500/30 hover:bg-amber-500/10 hover:text-[#F59E0B] dark:border-[#1E293B] dark:bg-[#0B0F17] dark:text-[#94A3B8] dark:hover:text-[#F59E0B]'
                       }`}
                     >
                       {isDelayed ? (
@@ -286,7 +287,7 @@ export default function OrderManagement({
                       type="button"
                       onClick={() => onRemoveOrder(order.id)}
                       aria-label={`Remove order ${order.id}`}
-                      className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400 cursor-pointer"
+                      className="rounded-lg p-1.5 text-[#94A3B8] transition hover:bg-red-500/10 hover:text-[#EF4444] cursor-pointer"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -294,27 +295,23 @@ export default function OrderManagement({
                 </div>
 
                 {/* Multi-Day + Hours SLA Quick Stepper Controls */}
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-800/50">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 dark:border-[#1E293B] dark:bg-[#0B0F17]">
                   <div className="flex items-center gap-1.5 text-xs">
                     <Clock
                       className={`h-3.5 w-3.5 ${
-                        highRisk ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'
+                        highRisk ? 'text-[#EF4444]' : 'text-[#475569] dark:text-[#94A3B8]'
                       }`}
                     />
-                    <span className="font-semibold text-slate-500 dark:text-slate-400">SLA Window:</span>
+                    <span className="font-medium text-[#475569] dark:text-[#94A3B8]">SLA Window:</span>
                     <span
                       className={`font-bold tabular-nums ${
-                        highRisk
-                          ? 'text-rose-700 dark:text-rose-300'
-                          : 'text-slate-900 dark:text-slate-100'
+                        highRisk ? 'text-[#EF4444]' : 'text-[#0F172A] dark:text-[#F8FAFC]'
                       }`}
                     >
                       {formatSlaDuration(slaHours)}
                     </span>
                     {slaHours >= 24 && (
-                      <span className="text-[11px] text-slate-400 dark:text-slate-500">
-                        ({slaHours}h)
-                      </span>
+                      <span className="tabular-nums text-[11px] text-[#94A3B8]">({slaHours}h)</span>
                     )}
                   </div>
 
@@ -331,7 +328,7 @@ export default function OrderManagement({
                         disabled={delta < 0 && slaHours <= 1}
                         onClick={() => onAdjustSlaHours(order.id, delta)}
                         aria-label={`Adjust ${order.id} SLA by ${label}`}
-                        className="rounded-md border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+                        className="rounded-md border border-[#E2E8F0] bg-white px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#0F172A] transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#1E293B] dark:bg-[#111827] dark:text-[#F8FAFC] dark:hover:bg-slate-800 cursor-pointer"
                       >
                         {label}
                       </button>
@@ -340,9 +337,9 @@ export default function OrderManagement({
                 </div>
 
                 {/* Inline Controls: Priority + Manual/Auto Vehicle Assignment */}
-                <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3 dark:border-slate-800/80">
+                <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-[#E2E8F0] pt-3 dark:border-[#1E293B]">
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#475569] dark:text-[#94A3B8]">
                       Priority
                     </span>
                     <select
@@ -360,11 +357,11 @@ export default function OrderManagement({
                   </div>
 
                   <div className="flex flex-1 items-center gap-2 sm:min-w-[230px]">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-[#475569] dark:text-[#94A3B8]">
                       {isManual ? (
-                        <Lock className="h-3 w-3 text-amber-600 dark:text-amber-400" />
+                        <Lock className="h-3 w-3 text-[#F59E0B]" />
                       ) : (
-                        <Sparkles className="h-3 w-3 text-indigo-600 dark:text-indigo-400" />
+                        <Sparkles className="h-3 w-3 text-[#3B82F6]" />
                       )}
                       Truck
                     </span>
@@ -372,17 +369,17 @@ export default function OrderManagement({
                       aria-label={`Assigned vehicle for ${order.id}`}
                       value={assignedVehId}
                       onChange={(e) => onUpdateAssignedVehicle(order.id, e.target.value)}
-                      className={`w-full max-w-xs rounded-lg border px-2.5 py-1.5 text-xs font-semibold focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none cursor-pointer ${
+                      className={`w-full max-w-xs rounded-lg border px-2.5 py-1.5 text-xs font-semibold focus:border-[#3B82F6] focus:ring-2 focus:ring-blue-500/20 focus:outline-none cursor-pointer ${
                         isManual
-                          ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200'
-                          : 'border-slate-300 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                          ? 'border-amber-500/30 bg-amber-500/10 text-[#B45309] dark:text-[#FBBF24]'
+                          : 'border-[#E2E8F0] bg-white text-[#0F172A] dark:border-[#1E293B] dark:bg-[#0B0F17] dark:text-[#F8FAFC]'
                       }`}
                     >
                       <option value="auto">Auto (Optimizer Choice)</option>
                       {vehicles.map((v) => (
                         <option key={v.id} value={v.id}>
                           {v.id} — {v.name} ({v.maxCapacityKg.toLocaleString()} kg
-                          {v.status !== 'Available' ? ', In Transit' : ''})
+                          {v.status !== 'Available' ? `, ${v.status}` : ''})
                         </option>
                       ))}
                     </select>
@@ -400,13 +397,13 @@ export default function OrderManagement({
           role="dialog"
           aria-modal="true"
           aria-label="Add Pending Dispatch Order"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs dark:bg-black/70"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
         >
-          <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+          <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#E2E8F0] bg-white shadow-xl dark:border-[#1E293B] dark:bg-[#111827]">
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] px-6 py-4 dark:border-[#1E293B]">
               <div className="flex items-center gap-2">
-                <PackagePlus className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
-                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                <PackagePlus className="h-5 w-5 text-[#3B82F6]" />
+                <h3 className="text-base font-bold text-[#0F172A] dark:text-[#F8FAFC]">
                   Add New Dispatch Order
                 </h3>
               </div>
@@ -414,18 +411,18 @@ export default function OrderManagement({
                 type="button"
                 onClick={() => setIsModalOpen(false)}
                 aria-label="Close Add Order modal"
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                className="rounded-lg p-1.5 text-[#94A3B8] hover:bg-slate-100 hover:text-[#0F172A] dark:hover:bg-slate-800 dark:hover:text-[#F8FAFC] cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4 p-5" noValidate>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <form onSubmit={handleSubmit} className="space-y-4 p-6" noValidate>
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                 <div>
                   <label
                     htmlFor="modal-order-id"
-                    className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300"
+                    className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#94A3B8]"
                   >
                     Order ID
                   </label>
@@ -435,14 +432,14 @@ export default function OrderManagement({
                     value={form.id}
                     onChange={(e) => handleFieldChange('id', e.target.value)}
                     placeholder="ORD-107"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-[#0F172A] focus:border-[#3B82F6] focus:ring-2 focus:ring-blue-500/20 focus:outline-none dark:border-[#1E293B] dark:bg-[#0B0F17] dark:text-[#F8FAFC]"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="modal-order-client"
-                    className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300"
+                    className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#94A3B8]"
                   >
                     Client Name
                   </label>
@@ -452,14 +449,14 @@ export default function OrderManagement({
                     value={form.clientName}
                     onChange={(e) => handleFieldChange('clientName', e.target.value)}
                     placeholder="e.g. Kalyani Forge Ltd"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-[#0F172A] focus:border-[#3B82F6] focus:ring-2 focus:ring-blue-500/20 focus:outline-none dark:border-[#1E293B] dark:bg-[#0B0F17] dark:text-[#F8FAFC]"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="modal-order-zone"
-                    className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300"
+                    className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#94A3B8]"
                   >
                     Destination Zone
                   </label>
@@ -470,7 +467,7 @@ export default function OrderManagement({
                     value={form.destinationZone}
                     onChange={(e) => handleFieldChange('destinationZone', e.target.value)}
                     placeholder="e.g. Nagpur Hingna MIDC"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-[#0F172A] focus:border-[#3B82F6] focus:ring-2 focus:ring-blue-500/20 focus:outline-none dark:border-[#1E293B] dark:bg-[#0B0F17] dark:text-[#F8FAFC]"
                   />
                   <datalist id="industrial-zones-list">
                     {INDUSTRIAL_ZONES.map((z) => (
@@ -482,7 +479,7 @@ export default function OrderManagement({
                 <div>
                   <label
                     htmlFor="modal-order-distance"
-                    className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300"
+                    className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#94A3B8]"
                   >
                     Route Distance (km, optional)
                   </label>
@@ -498,14 +495,14 @@ export default function OrderManagement({
                         ? `Auto (~${zonePreviewMeta.distanceKm} km)`
                         : 'Auto (~120 km default)'
                     }
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm tabular-nums text-[#0F172A] focus:border-[#3B82F6] focus:ring-2 focus:ring-blue-500/20 focus:outline-none dark:border-[#1E293B] dark:bg-[#0B0F17] dark:text-[#F8FAFC]"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="modal-order-weight"
-                    className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300"
+                    className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#94A3B8]"
                   >
                     Load Weight (kg)
                   </label>
@@ -517,14 +514,14 @@ export default function OrderManagement({
                     value={form.weightKg}
                     onChange={(e) => handleFieldChange('weightKg', e.target.value)}
                     placeholder="1500"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm tabular-nums text-[#0F172A] focus:border-[#3B82F6] focus:ring-2 focus:ring-blue-500/20 focus:outline-none dark:border-[#1E293B] dark:bg-[#0B0F17] dark:text-[#F8FAFC]"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="modal-order-priority"
-                    className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300"
+                    className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#94A3B8]"
                   >
                     Priority Level
                   </label>
@@ -532,7 +529,7 @@ export default function OrderManagement({
                     id="modal-order-priority"
                     value={form.priority}
                     onChange={(e) => handleFieldChange('priority', e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-[#0F172A] focus:border-[#3B82F6] focus:ring-2 focus:ring-blue-500/20 focus:outline-none dark:border-[#1E293B] dark:bg-[#0B0F17] dark:text-[#F8FAFC]"
                   >
                     <option value="Urgent">Urgent</option>
                     <option value="Standard">Standard</option>
@@ -543,18 +540,21 @@ export default function OrderManagement({
                 {/* Multi-Day + Hours Delivery SLA Inputs */}
                 <div className="sm:col-span-2">
                   <div className="mb-1 flex items-center justify-between">
-                    <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    <span className="text-xs font-medium text-[#475569] dark:text-[#94A3B8]">
                       Delivery SLA Deadline (Days + Hours)
                     </span>
-                    <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
-                      Total: {previewTotalSlaHours >= 1 ? `${formatSlaDuration(previewTotalSlaHours)} (${previewTotalSlaHours}h)` : 'Invalid'}
+                    <span className="text-xs font-semibold tabular-nums text-[#3B82F6]">
+                      Total:{' '}
+                      {previewTotalSlaHours >= 1
+                        ? `${formatSlaDuration(previewTotalSlaHours)} (${previewTotalSlaHours}h)`
+                        : 'Invalid'}
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label
                         htmlFor="modal-order-days"
-                        className="mb-1 block text-[11px] text-slate-500 dark:text-slate-400"
+                        className="mb-1 block text-[11px] text-[#94A3B8]"
                       >
                         Days
                       </label>
@@ -565,13 +565,13 @@ export default function OrderManagement({
                         step="1"
                         value={form.slaDays}
                         onChange={(e) => handleFieldChange('slaDays', e.target.value)}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm tabular-nums text-[#0F172A] focus:border-[#3B82F6] focus:ring-2 focus:ring-blue-500/20 focus:outline-none dark:border-[#1E293B] dark:bg-[#0B0F17] dark:text-[#F8FAFC]"
                       />
                     </div>
                     <div>
                       <label
                         htmlFor="modal-order-hours"
-                        className="mb-1 block text-[11px] text-slate-500 dark:text-slate-400"
+                        className="mb-1 block text-[11px] text-[#94A3B8]"
                       >
                         Hours
                       </label>
@@ -582,7 +582,7 @@ export default function OrderManagement({
                         step="1"
                         value={form.slaHoursPart}
                         onChange={(e) => handleFieldChange('slaHoursPart', e.target.value)}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm tabular-nums text-[#0F172A] focus:border-[#3B82F6] focus:ring-2 focus:ring-blue-500/20 focus:outline-none dark:border-[#1E293B] dark:bg-[#0B0F17] dark:text-[#F8FAFC]"
                       />
                     </div>
                   </div>
@@ -591,7 +591,7 @@ export default function OrderManagement({
                 <div className="sm:col-span-2">
                   <label
                     htmlFor="modal-order-vehicle"
-                    className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300"
+                    className="mb-1 block text-xs font-medium text-[#475569] dark:text-[#94A3B8]"
                   >
                     Vehicle Assignment
                   </label>
@@ -599,13 +599,13 @@ export default function OrderManagement({
                     id="modal-order-vehicle"
                     value={form.assignedVehicleId}
                     onChange={(e) => handleFieldChange('assignedVehicleId', e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-[#0F172A] focus:border-[#3B82F6] focus:ring-2 focus:ring-blue-500/20 focus:outline-none dark:border-[#1E293B] dark:bg-[#0B0F17] dark:text-[#F8FAFC]"
                   >
                     <option value="auto">Auto (Optimizer Choice)</option>
                     {vehicles.map((v) => (
                       <option key={v.id} value={v.id}>
                         {v.id} — {v.name} ({v.maxCapacityKg.toLocaleString()} kg
-                        {v.status !== 'Available' ? ', In Transit' : ''})
+                        {v.status !== 'Available' ? `, ${v.status}` : ''})
                       </option>
                     ))}
                   </select>
@@ -615,10 +615,10 @@ export default function OrderManagement({
               {errors.length > 0 && (
                 <div
                   role="alert"
-                  className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200"
+                  className="rounded-lg border border-red-500/25 bg-red-500/10 px-3.5 py-2.5 text-xs text-[#EF4444]"
                 >
                   <div className="flex items-start gap-2">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#EF4444]" />
                     <ul className="list-disc space-y-0.5 pl-4">
                       {errors.map((err, idx) => (
                         <li key={idx} className="font-medium">
@@ -630,17 +630,17 @@ export default function OrderManagement({
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
+              <div className="flex items-center justify-end gap-2 border-t border-[#E2E8F0] pt-4 dark:border-[#1E293B]">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+                  className="rounded-lg border border-[#E2E8F0] bg-white px-4 py-2 text-xs font-semibold text-[#475569] hover:bg-slate-50 dark:border-[#1E293B] dark:bg-[#0B0F17] dark:text-[#94A3B8] dark:hover:bg-slate-800 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1D4ED8] dark:bg-[#3B82F6] dark:hover:bg-[#2563EB] cursor-pointer"
                 >
                   <PackagePlus className="h-3.5 w-3.5" />
                   Add Order to Queue

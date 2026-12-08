@@ -13,6 +13,7 @@ import {
   MapPin,
   Navigation,
   Printer,
+  Radio,
   ShieldAlert,
   Sparkles,
   Truck,
@@ -41,6 +42,8 @@ export default function DispatchResults({
   hasPendingOrders,
   onRunOptimizer,
   onSwitchToSetup,
+  onDispatchTruckLive,
+  onDispatchAllLive,
 }) {
   const [showManifestModal, setShowManifestModal] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -190,6 +193,16 @@ export default function DispatchResults({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {onDispatchAllLive && dispatchResult.assignments.length > 0 && (
+              <button
+                type="button"
+                onClick={onDispatchAllLive}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-emerald-700 cursor-pointer"
+              >
+                <Radio className="h-3.5 w-3.5" />
+                Dispatch All Live
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowManifestModal(true)}
@@ -404,6 +417,19 @@ export default function DispatchResults({
                   </div>
                   {assignment.reasoning}
                 </div>
+
+                {onDispatchTruckLive && (
+                  <div className="mt-3 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => onDispatchTruckLive(assignment)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/60 cursor-pointer"
+                    >
+                      <Radio className="h-3.5 w-3.5" />
+                      Send {assignment.vehicle.id} on Road
+                    </button>
+                  </div>
+                )}
               </article>
             ))}
           </div>
