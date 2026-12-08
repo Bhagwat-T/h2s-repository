@@ -33,6 +33,7 @@ export const INITIAL_ORDERS = [
     weightKg: 1850,
     priority: 'Urgent',
     deadlineHours: 4,
+    assignedVehicleId: 'auto',
   },
   {
     id: 'ORD-102',
@@ -41,6 +42,7 @@ export const INITIAL_ORDERS = [
     weightKg: 1650,
     priority: 'Standard',
     deadlineHours: 10,
+    assignedVehicleId: 'auto',
   },
   {
     id: 'ORD-103',
@@ -49,6 +51,7 @@ export const INITIAL_ORDERS = [
     weightKg: 1250,
     priority: 'Urgent',
     deadlineHours: 5,
+    assignedVehicleId: 'auto',
   },
   {
     id: 'ORD-104',
@@ -57,6 +60,7 @@ export const INITIAL_ORDERS = [
     weightKg: 2100,
     priority: 'Standard',
     deadlineHours: 12,
+    assignedVehicleId: 'auto',
   },
   {
     id: 'ORD-105',
@@ -65,6 +69,7 @@ export const INITIAL_ORDERS = [
     weightKg: 4800,
     priority: 'Standard',
     deadlineHours: 14,
+    assignedVehicleId: 'auto',
   },
   {
     id: 'ORD-106',
@@ -73,6 +78,7 @@ export const INITIAL_ORDERS = [
     weightKg: 2200,
     priority: 'Flexible',
     deadlineHours: 24,
+    assignedVehicleId: 'auto',
   },
 ];
 

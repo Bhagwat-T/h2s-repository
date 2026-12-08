@@ -14,8 +14,10 @@ export function buildManifestText(result) {
     `  - Fleet Capacity Utilization : ${result.kpis.fleetUtilizationPct}%`,
     `  - Orders Assigned            : ${result.kpis.totalAssignedOrders} / ${result.kpis.totalOrders}`,
     `  - Estimated Trips Saved      : ${result.kpis.estimatedTripsSaved}`,
+    `  - Est. Weekly Fuel Savings   : ₹${(result.kpis.weeklySavingsInr || 0).toLocaleString()}`,
     `  - High-Risk SLA Orders       : ${result.kpis.highRiskCount}`,
     `  - Overflow / Unassigned      : ${result.kpis.overflowCount}`,
+    `  - Manual Overload Conflicts  : ${result.kpis.manualOverloadCount || 0}`,
     '',
     '--------------------------------------------------------------------',
     'DISPATCHED VEHICLES & LOAD ASSIGNMENTS',
@@ -34,9 +36,10 @@ export function buildManifestText(result) {
       lines.push(`    Fuel Rate: ₹${a.vehicle.fuelCostPerKm}/km | Status: ${a.badge.label}`);
       lines.push('    Orders   :');
       a.orders.forEach((o) => {
+        const modeTag = o.assignmentMode === 'manual' ? '[Manual]' : '[Auto]';
         const risk = o.highRisk ? ' [HIGH DELAY RISK]' : '';
         lines.push(
-          `      • ${o.id} | ${o.clientName} | ${o.destinationZone} | ${o.weightKg.toLocaleString()} kg | ${o.priority} (${o.deadlineHours}h SLA)${risk}`
+          `      • ${modeTag} ${o.id} | ${o.clientName} | ${o.destinationZone} | ${o.weightKg.toLocaleString()} kg | ${o.priority} (${o.deadlineHours}h SLA)${risk}`
         );
       });
       lines.push(`    Reasoning: ${a.reasoning}`);
@@ -52,8 +55,9 @@ export function buildManifestText(result) {
     lines.push('  None — all pending orders assigned.');
   } else {
     result.unassignedOrders.forEach((o) => {
+      const modeTag = o.assignmentMode === 'manual' ? '[Manual]' : '[Auto]';
       lines.push(
-        `  • ${o.id} | ${o.clientName} | ${o.destinationZone} | ${o.weightKg.toLocaleString()} kg | ${o.priority} (${o.deadlineHours}h SLA)`
+        `  • ${modeTag} ${o.id} | ${o.clientName} | ${o.destinationZone} | ${o.weightKg.toLocaleString()} kg | ${o.priority} (${o.deadlineHours}h SLA)`
       );
       lines.push(`    Action: ${o.recommendation}`);
     });
@@ -71,6 +75,7 @@ export function buildManifestCsv(result) {
   if (!result) return '';
   const headers = [
     'AssignmentStatus',
+    'AssignmentMode',
     'VehicleID',
     'VehicleType',
     'VehicleUtilizationPct',
@@ -91,7 +96,8 @@ export function buildManifestCsv(result) {
     a.orders.forEach((o) => {
       rows.push(
         [
-          'Assigned',
+          a.isOverloaded ? 'Assigned (Overload)' : 'Assigned',
+          o.assignmentMode === 'manual' ? 'Manual' : 'Auto',
           a.vehicle.id,
           a.vehicle.name,
           `${a.utilizationPct}%`,
@@ -114,6 +120,7 @@ export function buildManifestCsv(result) {
     rows.push(
       [
         'Overflow',
+        o.assignmentMode === 'manual' ? 'Manual' : 'Auto',
         'UNASSIGNED',
         '-',
         '0%',

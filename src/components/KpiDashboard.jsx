@@ -1,96 +1,95 @@
-import { AlertTriangle, CheckCircle2, Gauge, Route, Truck } from 'lucide-react';
-import { isHighDelayRisk } from '../utils/dispatchOptimizer.js';
+import { AlertTriangle, Gauge, IndianRupee, Route } from 'lucide-react';
 
-export default function KpiDashboard({ orders, vehicles, dispatchResult }) {
-  const availableCount = vehicles.filter((v) => v.status === 'Available').length;
-  const totalOrderWeight = orders.reduce((sum, o) => sum + o.weightKg, 0);
-  const totalAvailableCapacity = vehicles
-    .filter((v) => v.status === 'Available')
-    .reduce((sum, v) => sum + v.maxCapacityKg, 0);
+export default function KpiDashboard({ dispatchResult }) {
+  if (!dispatchResult) return null;
 
-  const highRiskPendingCount = orders.filter((o) => isHighDelayRisk(o)).length;
-
-  const utilizationPct = dispatchResult ? dispatchResult.kpis.fleetUtilizationPct : null;
-  const tripsSaved = dispatchResult ? dispatchResult.kpis.estimatedTripsSaved : null;
-  const assignedCount = dispatchResult ? dispatchResult.kpis.totalAssignedOrders : 0;
-  const overflowCount = dispatchResult ? dispatchResult.kpis.overflowCount : 0;
+  const {
+    fleetUtilizationPct,
+    estimatedTripsSaved,
+    highRiskCount,
+    weeklySavingsInr,
+    dailySavingsInr,
+    activeTrucksUsed,
+    availableFleetCount,
+    totalAssignedOrders,
+    totalOrders,
+  } = dispatchResult.kpis;
 
   const utilizationTone =
-    utilizationPct === null
-      ? 'text-slate-700'
-      : utilizationPct >= 85
-      ? 'text-amber-600'
-      : utilizationPct >= 60
-      ? 'text-emerald-600'
-      : 'text-amber-600';
+    fleetUtilizationPct >= 85
+      ? 'text-amber-600 dark:text-amber-400'
+      : fleetUtilizationPct >= 60
+      ? 'text-emerald-600 dark:text-emerald-400'
+      : 'text-amber-600 dark:text-amber-400';
 
   return (
     <section aria-label="Live Dispatch KPIs" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+      {/* 1. Fleet Capacity Utilization % */}
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Fleet Capacity Utilization
           </span>
-          <span className="rounded-lg bg-slate-100 p-2 text-slate-700">
+          <span className="rounded-lg bg-slate-100 p-2 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
             <Gauge className="h-4 w-4" />
           </span>
         </div>
         <div className="mt-3 flex items-baseline gap-2">
           <span className={`text-3xl font-bold tracking-tight ${utilizationTone}`}>
-            {utilizationPct !== null ? `${utilizationPct}%` : '—'}
+            {fleetUtilizationPct}%
           </span>
-          <span className="text-xs text-slate-500">
-            {dispatchResult
-              ? `${dispatchResult.kpis.activeTrucksUsed}/${availableCount} available trucks used`
-              : `${totalOrderWeight.toLocaleString()} kg / ${totalAvailableCapacity.toLocaleString()} kg cap`}
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            {activeTrucksUsed}/{availableFleetCount} available trucks · {totalAssignedOrders}/{totalOrders} orders
           </span>
         </div>
-        <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+        <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
           <div
             className={`h-full rounded-full transition-all duration-500 ${
-              utilizationPct === null
-                ? 'bg-slate-300'
-                : utilizationPct >= 85
+              fleetUtilizationPct >= 85
                 ? 'bg-amber-500'
-                : utilizationPct >= 60
+                : fleetUtilizationPct >= 60
                 ? 'bg-emerald-500'
                 : 'bg-amber-400'
             }`}
-            style={{ width: `${Math.min(100, utilizationPct ?? 0)}%` }}
+            style={{ width: `${Math.min(100, fleetUtilizationPct)}%` }}
           />
         </div>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+      {/* 2. Estimated Trips Saved */}
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Estimated Trips Saved
           </span>
-          <span className="rounded-lg bg-emerald-50 p-2 text-emerald-700">
+          <span className="rounded-lg bg-emerald-50 p-2 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">
             <Route className="h-4 w-4" />
           </span>
         </div>
         <div className="mt-3 flex items-baseline gap-2">
-          <span className="text-3xl font-bold tracking-tight text-slate-900">
-            {tripsSaved !== null ? tripsSaved : '—'}
+          <span className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            {estimatedTripsSaved}
           </span>
-          <span className="text-xs text-slate-500">
-            {tripsSaved !== null ? 'consolidated multi-order runs' : 'Run optimizer to compute'}
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            consolidated multi-order runs
           </span>
         </div>
-        <p className="mt-3 text-xs text-slate-600">
+        <p className="mt-3 text-xs text-slate-600 dark:text-slate-400">
           Corridor grouping combines same-belt loads onto fewer dispatches.
         </p>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+      {/* 3. High-Risk SLA Orders */}
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             High-Risk SLA Orders
           </span>
           <span
             className={`rounded-lg p-2 ${
-              highRiskPendingCount > 0 ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'
+              highRiskCount > 0
+                ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300'
+                : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300'
             }`}
           >
             <AlertTriangle className="h-4 w-4" />
@@ -99,52 +98,41 @@ export default function KpiDashboard({ orders, vehicles, dispatchResult }) {
         <div className="mt-3 flex items-baseline gap-2">
           <span
             className={`text-3xl font-bold tracking-tight ${
-              highRiskPendingCount > 0 ? 'text-rose-600' : 'text-emerald-600'
+              highRiskCount > 0
+                ? 'text-rose-600 dark:text-rose-400'
+                : 'text-emerald-600 dark:text-emerald-400'
             }`}
           >
-            {highRiskPendingCount}
+            {highRiskCount}
           </span>
-          <span className="text-xs text-slate-500">deadline &le; 6 hrs</span>
+          <span className="text-xs text-slate-500 dark:text-slate-400">deadline &le; 6 hrs</span>
         </div>
-        <p className="mt-3 text-xs text-slate-600">
-          {highRiskPendingCount > 0
+        <p className="mt-3 text-xs text-slate-600 dark:text-slate-400">
+          {highRiskCount > 0
             ? 'Prioritized first for immediate wave assignment.'
             : 'No critical SLA bottlenecks in current queue.'}
         </p>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+      {/* 4. Weekly Savings */}
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Dispatch Coverage
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            Est. Weekly Savings
           </span>
-          <span className="rounded-lg bg-indigo-50 p-2 text-indigo-700">
-            {overflowCount > 0 ? <Truck className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
+          <span className="rounded-lg bg-indigo-50 p-2 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300">
+            <IndianRupee className="h-4 w-4" />
           </span>
         </div>
         <div className="mt-3 flex items-baseline gap-2">
-          <span className="text-3xl font-bold tracking-tight text-slate-900">
-            {dispatchResult ? `${assignedCount}/${orders.length}` : `${orders.length}`}
+          <span className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            ₹{(weeklySavingsInr || 0).toLocaleString()}
           </span>
-          <span className="text-xs text-slate-500">
-            {dispatchResult ? 'orders assigned' : 'pending orders'}
-          </span>
+          <span className="text-xs text-slate-500 dark:text-slate-400">/ 5-day week</span>
         </div>
-        <div className="mt-3 flex items-center gap-2 text-xs">
-          {dispatchResult ? (
-            overflowCount > 0 ? (
-              <span className="inline-flex items-center rounded-full bg-rose-100 px-2.5 py-0.5 font-semibold text-rose-800">
-                {overflowCount} overflow {overflowCount === 1 ? 'order' : 'orders'} flagged
-              </span>
-            ) : (
-              <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 font-semibold text-emerald-800">
-                100% queue covered
-              </span>
-            )
-          ) : (
-            <span className="text-slate-600">{availableCount} vehicles ready for dispatch</span>
-          )}
-        </div>
+        <p className="mt-3 text-xs text-slate-600 dark:text-slate-400">
+          ₹{(dailySavingsInr || 0).toLocaleString()}/day saved (50 km est. trip × vehicle ₹/km).
+        </p>
       </div>
     </section>
   );

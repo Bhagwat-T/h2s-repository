@@ -42,19 +42,21 @@ Each pending order receives a composite urgency score:
 - Orders are grouped by industrial **Corridor** (when *Corridor Consolidation* is enabled, e.g., `Pune Chakan MIDC` + `Talegaon Industrial Area` + `Pimpri` under *Pune North Industrial Belt*, and `Mumbai Bhiwandi` + `Nashik` under *Mumbai–Nashik NH160 Corridor*) or by exact **Destination Zone** when strict zone isolation is preferred.
 - Corridors are ranked by peak order urgency descending, then total cargo weight descending.
 
-### 3. Cost-Effective First-Fit Decreasing (FFD) Bin Packing
-- Only vehicles with status **`Available`** are eligible for dispatch.
+### 3. Manual Vehicle Locks + Cost-Effective First-Fit Decreasing (FFD) Bin Packing
+- **Step 1 (Manual Assignments):** Any order assigned to a specific truck (`assignedVehicleId !== "auto"`) is locked onto that truck first. If manually locked orders exceed the vehicle's max capacity or target an `In Transit` vehicle, the assignment is still displayed with a Red **`Manual Overload`** / conflict alert in the Operational Alerts Panel.
+- **Step 2 (Auto Optimization):** Only vehicles with status **`Available`** and remaining headroom are used for remaining `"auto"` orders.
 - Available vehicles are ordered by **Fuel Cost per km ascending** (and max capacity ascending), ensuring smaller/cheaper vehicles (`Mini Tempo` at ₹22/km) are selected before larger trucks (`Medium Truck` at ₹36/km, `Heavy Container` at ₹54/km) whenever load weights permit.
 - Within each corridor cluster:
-  - When fleet capacity suffices, orders are packed in **First-Fit Decreasing (weight descending)** order to maximize truck fill rates and avoid stranding heavy shipments.
+  - When fleet capacity suffices, `"auto"` orders are packed in **First-Fit Decreasing (weight descending)** order around existing manual locks to maximize truck fill rates and avoid stranding heavy shipments.
   - When total cluster demand exceeds remaining fleet capacity, **Priority Tier & Deadline** take precedence so `Urgent` SLA orders claim available trucks first.
-- Orders are packed into an already-open same-corridor truck (preferring exact zone matches first) before opening a new vehicle.
+- Orders are packed into an already-open same-corridor truck (preferring exact zone matches first) before opening a new vehicle, and every item is clearly labeled **`[Manual]`** or **`[Auto]`** across cards, manifests, and CSV exports.
 
-### 4. Status Badges & Overflow Recommendations
+### 4. Status Badges, KPIs & Overflow Recommendations
 - **Green (`Optimal`):** 60%–84% capacity utilized with no high-risk SLA flags.
 - **Amber (`Near Capacity` / `Light Load`):** >= 85% capacity utilized (tight headroom) or < 60% utilized.
-- **Red (`SLA Priority` / `Overload`):** Contains a flagged `HIGH DELAY RISK` order or exceeds limits.
-- **Overflow / Unassigned Orders:** Any order that cannot fit without exceeding vehicle limits or breaking corridor separation receives an actionable recommendation (e.g., splitting the load, deferring flexible shipments to next-wave dispatch, or hiring an appropriately sized backup vehicle).
+- **Red (`SLA Priority` / `Manual Overload`):** Contains a flagged `HIGH DELAY RISK` order or exceeds vehicle weight limits.
+- **Est. Weekly Savings:** Computed transparently as `tripsSaved × 50 km est. round trip × vehicle ₹/km × 5 dispatch days`.
+- **Overflow / Unassigned Orders:** Any order that cannot fit without exceeding vehicle limits or breaking corridor separation receives an actionable recommendation in the Operational Alerts Panel.
 
 ---
 
@@ -91,10 +93,10 @@ npm run preview
 
 ## How It Works
 
-1. **Inspect or Load Sample Data:** Starts preloaded with 6 realistic industrial orders across Maharashtra MIDC zones and 3 mixed-capacity fleet vehicles. Use **Load Demo Scenario** anytime to restore defaults or **Reset** to start from a clean queue.
-2. **Manage Orders & Fleet:** Add new orders or vehicles with strict inline validation (rejects zero/negative weights, missing destinations, duplicate IDs, and loads exceeding the largest available truck). Edit order priorities inline or toggle trucks between `Available` and `In Transit`.
-3. **Run Smart Dispatch Optimizer:** Click **Run Smart Dispatch Optimizer** to generate truck assignments, per-vehicle progress bars, human-readable reasoning, and overflow recommendations.
-4. **Review KPIs & Export Manifest:** Track **Fleet Capacity Utilization %**, **Estimated Trips Saved**, **High-Risk SLA Orders**, and **Dispatch Coverage**. Open **View Dispatch Manifest** to copy, print, or download `.TXT` / `.CSV` dispatch sheets.
+1. **Orders & Fleet Setup (Tab 1):** Starts preloaded with 6 realistic industrial orders across Maharashtra MIDC zones and 3 mixed-capacity fleet vehicles. Use **+ Add Order** or **+ Add Vehicle** modal dialogs (with strict inline validation), edit priorities inline, choose `"Auto (Optimizer Choice)"` or a manual truck lock per order, toggle trucks between `Available` and `In Transit`, or switch between **Light & Dark Mode** (`logipulse_theme`).
+2. **Run Smart Dispatch Optimizer:** Click **Run Smart Dispatch Optimizer** to save an optimization snapshot (`logipulse_latest_dispatch`) while leaving Tab 1's inputs untouched, and switch automatically to **Optimized Dispatch & Alerts** (Tab 2).
+3. **Side-by-Side Dual Browser Tab View:** Click **Open Results in New Tab ↗** (`?view=dispatch`) to view the setup and live results side-by-side across two browser tabs—both stay synchronized automatically via `localStorage` `storage` events.
+4. **Alerts, KPIs & Exportable Manifest (Tab 2):** Inspect the **Operational Alerts Panel**, **KPI Summary Cards** (including **Est. Weekly Savings**), `[Manual]`/`[Auto]` truck dispatch cards, and open **View Dispatch Manifest** or **Export CSV**.
 
 ---
 
