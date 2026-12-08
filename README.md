@@ -58,6 +58,8 @@ Each pending order receives a composite urgency score:
 - **Est. Weekly Savings:** Computed transparently as `tripsSaved × 50 km est. round trip × vehicle ₹/km × 5 dispatch days`.
 - **Overflow / Unassigned Orders:** Any order that cannot fit without exceeding vehicle limits or breaking corridor separation receives an actionable recommendation in the Operational Alerts Panel.
 
+- ​5. Transit ETA, Closed-Loop Dispatch & Simulated Telemetry: Each truck calculates estimated transit duration with a 30-minute dock handling buffer per consolidated stop and compares it against the tightest order SLA (Xd Yh). Dispatching transitions vehicles from Available to On the Way and Returning, tracked live on an offline SVG Corridor Telemetry Map (1x / 10x speed) with zero external APIs.
+
 ---
 
 ## Technology Stack
@@ -74,7 +76,7 @@ Each pending order receives a composite urgency score:
 
 ```bash
 # 1. Navigate to the project directory
-cd logipulse
+cd h2s-repository
 
 # 2. Install dependencies
 npm install
@@ -93,10 +95,9 @@ npm run preview
 
 ## How It Works
 
-1. **Orders & Fleet Setup (Tab 1):** Starts preloaded with 6 realistic industrial orders across Maharashtra MIDC zones and 3 mixed-capacity fleet vehicles. Use **+ Add Order** or **+ Add Vehicle** modal dialogs (with strict inline validation), edit priorities inline, choose `"Auto (Optimizer Choice)"` or a manual truck lock per order, toggle trucks between `Available` and `In Transit`, or switch between **Light & Dark Mode** (`logipulse_theme`).
-2. **Run Smart Dispatch Optimizer:** Click **Run Smart Dispatch Optimizer** to save an optimization snapshot (`logipulse_latest_dispatch`) while leaving Tab 1's inputs untouched, and switch automatically to **Optimized Dispatch & Alerts** (Tab 2).
-3. **Side-by-Side Dual Browser Tab View:** Click **Open Results in New Tab ↗** (`?view=dispatch`) to view the setup and live results side-by-side across two browser tabs—both stay synchronized automatically via `localStorage` `storage` events.
-4. **Alerts, KPIs & Exportable Manifest (Tab 2):** Inspect the **Operational Alerts Panel**, **KPI Summary Cards** (including **Est. Weekly Savings**), `[Manual]`/`[Auto]` truck dispatch cards, and open **View Dispatch Manifest** or **Export CSV**.
+​1. Orders & Fleet Setup (Tab 1): Manage pending industrial orders and fleet vehicles (Available, On the Way, Returning). Use + Add Order (with Regular Customer quick-fill and Offline Corridor Pin Picker) or + Add Vehicle, adjust single- or multi-day SLA deadlines in one click (-1d, -1h, +1h, +1d), toggle Delay Order to simulate hold-ups, lock orders to specific vehicles, or switch between Light & Dark Mode.
+​2. Optimized Dispatch & Alerts (Tab 2): Click Run Smart Dispatch Optimizer to inspect operational alerts, KPI summary cards (including Est. Weekly Savings), [Manual]/[Auto] load breakdowns, the Estimated Transit & Arrival Schedule, View Dispatch Manifest, and Export CSV. Click Confirm & Dispatch to send planned trucks onto the highway.
+​3. Active Fleet & Customers (Tab 3): Track live shipments on the Live Corridor Telemetry Map (with Simulate 10x Speed), check off Dispatched and Delivered milestones, cycle vehicles through On the Way \rightarrow Returning \rightarrow Available, and manage your Regular Customers directory.
 
 ---
 
